@@ -107,7 +107,7 @@ Phone: ${phone}
 ${messageItems.join('\n')}
 Estimated total: ${cash(total)}
 Details: ${details}`;
-say('Saving your order. Please wait...');
+el('orderResult').textContent='Saving your order. Please wait...';
   window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(msg),'_blank');
 
   try{
