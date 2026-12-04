@@ -121,7 +121,7 @@ el('orderResult').textContent='Saving your order. Please wait...';
       createdAt:Date.now()
     });
 
-    say('Order saved successfully!');
+    el('orderResult').textContent='Order saved successfully!';
   }catch(e){
     console.error('Order saving error:',e);
     say('Order failed: '+(e.code||e.message));
