@@ -190,6 +190,18 @@ function drawAdmin(){
   }
                                                                                     
 window.updateAppointmentStatus=async(id,status)=>{try{await updateDoc(doc(db,'appointments',id),{status}); }catch(e){ say('Unable to update appointment.'); }};
+  window.updateOrderStatus=async(id,status)=>{
+  const allowed=['Confirmed','Processing','Completed','Cancelled'];
+  if(!allowed.includes(status))return;
+
+  try{
+    await updateDoc(doc(db,'orders',id),{status});
+    say('Order status updated.');
+  }catch(e){
+    console.error(e);
+    say('Unable to update order status.');
+  }
+};
 function watchAppointments(){if(stopAppts)stopAppts();stopAppts=onSnapshot(collection(db,'appointments'),s=>{appointments=s.docs.map(d=>({id:d.id,...d.data()}));if(user)drawAdmin()},e=>console.warn(e))}
   
 function watchOrders(){
