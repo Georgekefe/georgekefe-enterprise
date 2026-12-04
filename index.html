@@ -140,7 +140,55 @@ window.editService=id=>{let s=services.find(x=>x.id===id);if(!s)return;el('sid')
 window.delService=async id=>{if(confirm('Remove this service?'))await deleteDoc(doc(db,'services',id))};
 window.clearService=()=>{el('serviceForm').reset();el('sid').value=''};
 window.saveSettings=async()=>{settings={transportMode:el('transportMode').value,fixedCharge:Number(el('fixedCharge').value||0)};try{await setDoc(doc(db,'settings','public'),settings);say('Transport settings saved.')}catch(e){say('Could not save settings. Check rules.')}};
-function drawAdmin(){el('productAdmin').innerHTML='<h4>Products</h4>'+products.map(p=>`<div class="line"><div><b>${safe(p.name)}</b><div class="muted">${cash(p.price)} · Stock ${p.qty||0}</div></div><div class="actions"><button class="soft" onclick="editProduct('${p.id}')">Edit</button><button class="danger" onclick="delProduct('${p.id}')">Remove</button></div></div>`).join('');el('serviceAdmin').innerHTML=services.map(s=>`<div class="line"><div><b>${safe(s.name)}</b><div class="muted">${safe(s.group)} · ${cash(s.price)}</div></div><div class="actions"><button class="soft" onclick="editService('${s.id}')">Edit</button><button class="danger" onclick="delService('${s.id}')">Remove</button></div></div>`).join('');el('appointments').innerHTML=appointments.map(a=>`<div class="line"><div><b>${safe(a.name)} — ${safe(a.service)}</b><div class="muted">${safe(a.phone)} · ${safe(a.date)} ${safe(a.time)}<br>${safe(a.place)} ${safe(a.address||'')}<br>${cash(a.servicePrice)} · ${safe(a.status)}</div></div><div class="actions"><button class="soft" onclick="updateAppointmentStatus('${a.id}','Confirmed')">Confirm</button><button class="soft" onclick="updateAppointmentStatus('${a.id}','Completed')">Complete</button><button class="danger" onclick="updateAppointmentStatus('${a.id}','Cancelled')">Cancel</button></div></div>`).join('')||'<p class="muted">No appointment requests yet.</p>';el('transportMode').value=settings.transportMode||'both';el('fixedCharge').value=settings.fixedCharge||0}
+
+function drawAdmin(){
+  el('productAdmin').innerHTML='<h4>Products</h4>'+products.map(p=>`<div class="line"><div><b>${safe(p.name)}</b><div class="muted">${cash(p.price)} · Stock ${p.qty||0}</div></div><div class="actions"><button class="soft" onclick="editProduct('${p.id}')">Edit</button><button class="danger" onclick="delProduct('${p.id}')">Remove</button></div></div>`).join('');
+
+  el('serviceAdmin').innerHTML=services.map(s=>`<div class="line"><div><b>${safe(s.name)}</b><div class="muted">${safe(s.group)} · ${cash(s.price)}</div></div><div class="actions"><button class="soft" onclick="editService('${s.id}')">Edit</button><button class="danger" onclick="delService('${s.id}')">Remove</button></div></div>`).join('');
+
+  el('appointments').innerHTML=appointments.map(a=>`<div class="line"><div><b>${safe(a.name)} — ${safe(a.service)}</b><div class="muted">${safe(a.phone)} · ${safe(a.date)} ${safe(a.time)}<br>${safe(a.place)} ${safe(a.address||'')}<br>${cash(a.servicePrice)} · ${safe(a.status)}</div></div><div class="actions"><button class="soft" onclick="updateAppointmentStatus('${a.id}','Confirmed')">Confirm</button><button class="soft" onclick="updateAppointmentStatus('${a.id}','Completed')">Complete</button><button class="danger" onclick="updateAppointmentStatus('${a.id}','Cancelled')">Cancel</button></div></div>`).join('')||'<p class="muted">No appointment requests yet.</p>';
+
+  const pending=orders.filter(o=>o.status==='Pending').length;
+  const completed=orders.filter(o=>o.status==='Completed').length;
+  const sales=orders.filter(o=>o.status==='Completed').reduce((sum,o)=>sum+Number(o.total||0),0);
+
+  el('orderStats').innerHTML=`
+    <div class="line">
+      <div><b>Total orders</b><div>${orders.length}</div></div>
+      <div><b>Pending</b><div>${pending}</div></div>
+    </div>
+    <div class="line">
+      <div><b>Completed orders</b><div>${completed}</div></div>
+      <div><b>Completed order value</b><div>${cash(sales)}</div></div>
+    </div>
+  `;
+
+  el('ordersAdmin').innerHTML=orders.length?orders.map(o=>`
+    <div class="line">
+      <div>
+        <b>${safe(o.customerName||'Customer')}</b>
+        <div class="muted">
+          Phone: ${safe(o.phone||'')}<br>
+          ${Array.isArray(o.items)?o.items.map(i=>`${safe(i.name||'Product')} × ${Number(i.quantity||0)} — ${cash(Number(i.price||0)*Number(i.quantity||0))}`).join('<br>'):''}
+          <br><b>Total: ${cash(o.total||0)}</b>
+          <br>Details: ${safe(o.details||'None')}
+          <br>Date: ${o.createdAt?new Date(o.createdAt).toLocaleString('en-NG'):'Not available'}
+          <br>Status: <b>${safe(o.status||'Pending')}</b>
+        </div>
+      </div>
+      <div class="actions">
+        <button class="soft" onclick="updateOrderStatus('${o.id}','Confirmed')">Confirm</button>
+        <button class="soft" onclick="updateOrderStatus('${o.id}','Processing')">Processing</button>
+        <button class="soft" onclick="updateOrderStatus('${o.id}','Completed')">Complete</button>
+        <button class="danger" onclick="updateOrderStatus('${o.id}','Cancelled')">Cancel</button>
+      </div>
+    </div>
+  `).join(''):'<p class="muted">No customer orders yet.</p>';
+
+  el('transportMode').value=settings.transportMode||'both';
+  el('fixedCharge').value=settings.fixedCharge||0;
+  }
+                                                                                    
 window.updateAppointmentStatus=async(id,status)=>{try{await updateDoc(doc(db,'appointments',id),{status}); }catch(e){ say('Unable to update appointment.'); }};
 function watchAppointments(){if(stopAppts)stopAppts();stopAppts=onSnapshot(collection(db,'appointments'),s=>{appointments=s.docs.map(d=>({id:d.id,...d.data()}));if(user)drawAdmin()},e=>console.warn(e))}
   
