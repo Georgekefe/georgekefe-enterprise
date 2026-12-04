@@ -43,7 +43,7 @@ main{padding:24px 0 45px}.page.hidden,.hidden{display:none!important}.panel,.car
 import{initializeApp}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js';
 import{getAuth,signInWithEmailAndPassword,signOut,onAuthStateChanged}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js';
 import{getFirestore,collection,doc,addDoc,setDoc,deleteDoc,onSnapshot,updateDoc}from'https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js';
-const cfg={apiKey:'AIzaSyC_dwuazCgtOlPFiyF8dZD_JKKajB-Hpg',authDomain:'georgekefe-enterprise.firebaseapp.com',projectId:'georgekefe-enterprise',storageBucket:'georgekefe-enterprise.firebasestorage.app',messagingSenderId:'974674292532',appId:'1:974674292532:web:ee815ea10de5371ff8ff61'};
+const cfg={apiKey:'AIzaSyC_dwuazCgtOlPFiyF8dZD_J1KKajB-Hpg',authDomain:'georgekefe-enterprise.firebaseapp.com',projectId:'georgekefe-enterprise',storageBucket:'georgekefe-enterprise.firebasestorage.app',messagingSenderId:'974674292532',appId:'1:974674292532:web:ee815ea10de5371ff8ff61'};
 const OWNER='ntIwaKkKdCPnpmWq1sCXvA41d9f1',WA='2347066455665',el=id=>document.getElementById(id),cash=n=>'₦'+Number(n||0).toLocaleString('en-NG'),safe=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 let auth,db,user=null,products=[],services=[],cart=[],appointments=[],settings={transportMode:'both',fixedCharge:0},stopAppts=null;
 function say(s){el('toast').textContent=s;el('toast').style.display='block';setTimeout(()=>el('toast').style.display='none',2600)}
