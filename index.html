@@ -61,7 +61,64 @@ window.toggleHome=()=>el('homeBox').classList.toggle('hidden',el('place').value!
 window.addCart=id=>{let c=cart.find(x=>x.id===id);c?c.qty++:cart.push({id,qty:1});drawCart();say('Added to cart.')};
 function drawCart(){let sum=0;el('cartItems').innerHTML=cart.map(c=>{let p=products.find(x=>x.id===c.id);if(!p)return'';sum+=Number(p.price||0)*c.qty;return`<div class="line"><b>${safe(p.name)} × ${c.qty}<br><small>${cash(p.price)} each</small></b><div class="actions"><button class="soft" onclick="qty('${c.id}',-1)">−</button><button class="soft" onclick="qty('${c.id}',1)">+</button><button class="danger" onclick="removeCart('${c.id}')">×</button></div></div>`}).join('')||'<p>Your cart is empty.</p>';el('total').textContent='Estimated total: '+cash(sum);el('count').textContent=cart.reduce((a,c)=>a+c.qty,0)}
 window.qty=(id,n)=>{let c=cart.find(x=>x.id===id);if(c)c.qty+=n;cart=cart.filter(x=>x.qty>0);drawCart()};window.removeCart=id=>{cart=cart.filter(x=>x.id!==id);drawCart()};
-window.sendOrder=()=>{if(!cart.length)return say('Your cart is empty.');if(!el('buyerName').value.trim())return say('Enter your name.');let total=0,items=cart.map(c=>{let p=products.find(x=>x.id===c.id);total+=Number(p?.price||0)*c.qty;return`${p?.name} x ${c.qty} — ${cash((p?.price||0)*c.qty)}`});let msg=`Hello Georgekefe Enterprise, I want to place an order.\nName: ${el('buyerName').value}\n${items.join('\n')}\nEstimated total: ${cash(total)}\nDetails: ${el('buyerDetails').value}`;window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(msg),'_blank')};
+
+window.sendOrder=async()=>{
+  if(!cart.length)return say('Your cart is empty.');
+
+  const name=el('buyerName').value.trim();
+  const phone=el('buyerPhone').value.trim();
+  const details=el('buyerDetails').value.trim();
+
+  if(!name)return say('Enter your name.');
+  if(!phone)return say('Enter your phone number.');
+
+  let total=0;
+
+  const orderItems=cart.map(c=>{
+    const p=products.find(x=>x.id===c.id);
+    const price=Number(p?.price||0);
+    const quantity=Number(c.qty||0);
+    total+=price*quantity;
+
+    return {
+      productId:c.id,
+      name:p?.name||'Product',
+      price,
+      quantity
+    };
+  });
+
+  const messageItems=orderItems.map(item=>
+    `${item.name} x ${item.quantity} — ${cash(item.price*item.quantity)}`
+  );
+
+  const msg=`Hello Georgekefe Enterprise, I want to place an order.
+Name: ${name}
+Phone: ${phone}
+${messageItems.join('\n')}
+Estimated total: ${cash(total)}
+Details: ${details}`;
+
+  window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(msg),'_blank');
+
+  try{
+    await addDoc(collection(db,'orders'),{
+      customerName:name,
+      phone,
+      items:orderItems,
+      total,
+      details,
+      status:'Pending',
+      createdAt:Date.now()
+    });
+
+    say('Order saved successfully!');
+  }catch(e){
+    console.error(e);
+    say('WhatsApp opened, but the order could not be saved. Please check your connection.');
+  }
+};
+  
 window.book=async()=>{let s=services.find(x=>x.id===el('service').value),name=el('custName').value.trim(),phone=el('custPhone').value.trim(),date=el('date').value,time=el('time').value,place=el('place').value,address=el('address').value.trim();if(!s||!name||!phone||!date||!time)return say('Please complete all required booking fields.');if(place==='Home service'&&!address)return say('Please enter your home address.');let b={name,phone,group:s.group,service:s.name,servicePrice:Number(s.price),place,address:place==='Home service'?address:'',date,time,notes:el('notes').value,status:'Pending',createdAt:Date.now()};try{await addDoc(collection(db,'appointments'),b)}catch(e){console.error(e);say('Online saving failed; WhatsApp will still open.')}let msg=`Georgekefe Enterprise — appointment request\nName: ${name}\nPhone: ${phone}\nCategory: ${s.group}\nService: ${s.name}\nService price: ${cash(s.price)}\nLocation: ${place}${address?'\nAddress: '+address:''}\nDate: ${date}\nTime: ${time}\nDetails: ${b.notes}\nTransport charge: Owner to confirm\nPlease confirm my appointment.`;window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(msg),'_blank')};
 window.login=async()=>{try{let c=await signInWithEmailAndPassword(auth,el('email').value.trim(),el('password').value);if(c.user.uid!==OWNER){await signOut(auth);throw Error('This account is not authorised as the owner.')}say('Welcome to your dashboard.')}catch(e){el('loginError').textContent=e.message}};
 window.logout=async()=>{if(stopAppts)stopAppts();stopAppts=null;await signOut(auth)};
