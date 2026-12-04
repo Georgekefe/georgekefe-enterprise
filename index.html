@@ -38,7 +38,14 @@ main{padding:24px 0 45px}.page.hidden,.hidden{display:none!important}.panel,.car
 <div class="panel"><h3>Add / edit product</h3><form id="productForm" onsubmit="saveProduct(event)"><input id="pid" type="hidden"><div class="field"><label>Product name</label><input id="pname" required></div><div class="row"><div class="field"><label>Price (₦)</label><input id="pprice" type="number" min="0" required></div><div class="field"><label>Quantity</label><input id="pqty" type="number" min="0" value="0"></div></div><div class="field"><label>Category</label><select id="pcat"><option>Barbing Equipment</option><option>Female Hairdressing Equipment</option><option>Hair dyes</option><option>Clippers</option><option>Blades & parts</option><option>Grooming products</option><option>Brushes & combs</option><option>Other</option></select></div><div class="field"><label>Product image (optional, max 700 KB)</label><input id="pimage" type="file" accept="image/*"></div><button class="primary">Save product</button> <button type="button" class="soft" onclick="clearProduct()">Clear</button></form><div id="productAdmin"></div></div>
 <div class="panel"><h3>Manage services & prices</h3><form id="serviceForm" onsubmit="saveService(event)"><input id="sid" type="hidden"><div class="field"><label>Category</label><select id="sgroup"><option>Men's Barbing</option><option>Ladies' Hairdressing</option></select></div><div class="field"><label>Service name</label><input id="sname" required></div><div class="field"><label>Price (₦)</label><input id="sprice" type="number" min="0" required></div><button class="primary">Save service</button> <button type="button" class="soft" onclick="clearService()">Clear</button></form><div id="serviceAdmin"></div></div>
 <div class="panel"><h3>Home-service transport</h3><div class="field"><label>Charging option</label><select id="transportMode"><option value="fixed">Fixed charge</option><option value="distance">Distance-based (manual quote)</option><option value="both">Both options</option></select></div><div class="field"><label>Fixed charge (₦)</label><input id="fixedCharge" type="number" min="0" value="0"></div><div class="notice">Distance-based quotes are confirmed manually with the customer; automatic road-distance calculation is not included.</div><button class="primary" onclick="saveSettings()">Save transport settings</button></div>
-<div class="panel"><h3>Appointment requests</h3><p class="muted">Customer booking details are visible only to the owner.</p><div id="appointments"></div></div>
+
+<div class="panel">
+  <h3>Orders & Sales Management</h3>
+  <p class="muted">View customer orders, manage order status and monitor completed order value.</p>
+  <div id="orderStats"></div>
+  <div id="ordersAdmin"></div>
+</div>
+  
 </div></section>
 </main><footer class="footer"><b>GEORGEKEFE ENTERPRISE</b><br>56, Irowo Street, Atosin, Idanre, Ondo State, Nigeria<br>© <span id="year"></span> · Your style, our business</footer><div id="toast"></div>
 <script type="module">
