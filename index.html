@@ -156,6 +156,58 @@ function watchOrders(){
   });
 }
   
-function init(){let app=initializeApp(cfg);auth=getAuth(app);db=getFirestore(app);el('firebaseStatus').textContent='Firebase connected';onSnapshot(collection(db,'products'),s=>{products=s.docs.map(d=>({id:d.id,...d.data()}));drawProducts();if(user)drawAdmin()},e=>{console.error(e);say('Products unavailable. Check Firestore rules.')});onSnapshot(collection(db,'services'),s=>{services=s.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.active!==false);drawServices();if(user)drawAdmin()},e=>console.warn(e));onSnapshot(doc(db,'settings','public'),s=>{if(s.exists())settings={...settings,...s.data()};if(user)drawAdmin()});onAuthStateChanged(auth,u=>{if(u?.uid===OWNER){user=u;gate();watchAppointments();drawAdmin()}else{if(stopAppts)stopAppts();stopAppts=null;user=null;appointments=[];gate();if(u)signOut(auth)}})}
+
+function init(){
+  let app=initializeApp(cfg);
+  auth=getAuth(app);
+  db=getFirestore(app);
+
+  el('firebaseStatus').textContent='Firebase connected';
+
+  onSnapshot(collection(db,'products'),s=>{
+    products=s.docs.map(d=>({id:d.id,...d.data()}));
+    drawProducts();
+    if(user)drawAdmin();
+  },e=>{
+    console.error(e);
+    say('Products unavailable. Check Firestore rules.');
+  });
+
+  onSnapshot(collection(db,'services'),s=>{
+    services=s.docs.map(d=>({id:d.id,...d.data()})).filter(x=>x.active!==false);
+    drawServices();
+    if(user)drawAdmin();
+  },e=>console.warn(e));
+
+  onSnapshot(doc(db,'settings','public'),s=>{
+    if(s.exists())settings={...settings,...s.data()};
+    if(user)drawAdmin();
+  });
+
+  onAuthStateChanged(auth,u=>{
+    if(u?.uid===OWNER){
+      user=u;
+      gate();
+      watchAppointments();
+      watchOrders();
+      drawAdmin();
+    }else{
+      if(stopAppts)stopAppts();
+      if(stopOrders)stopOrders();
+
+      stopAppts=null;
+      stopOrders=null;
+
+      user=null;
+      appointments=[];
+      orders=[];
+
+      gate();
+
+      if(u)signOut(auth);
+    }
+  });
+  }
+  
 el('year').textContent=new Date().getFullYear();init();
 </script></body></html>
