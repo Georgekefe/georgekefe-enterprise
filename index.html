@@ -123,8 +123,8 @@ Details: ${details}`;
 
     say('Order saved successfully!');
   }catch(e){
-    console.error(e);
-    say('WhatsApp opened, but the order could not be saved. Please check your connection.');
+    console.error('Order saving error:',e);
+    say('Order failed: '+(e.code||e.message));
   }
 };
   
