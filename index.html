@@ -3,6 +3,9 @@
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#171717">
+  <link rel="manifest" href="/manifest.json">
+<link rel="icon" href="/icon.svg" type="image/svg+xml">
+<meta name="apple-mobile-web-app-capable" content="yes">
 <title>Georgekefe Enterprise — V5</title>
 <style>
 :root{--ink:#171717;--gold:#d8b15b;--paper:#f7f5ef;--line:#e8e3d9}
@@ -271,4 +274,12 @@ function init(){
   }
   
 el('year').textContent=new Date().getFullYear();init();
+  <script>
+if ("serviceWorker" in navigator) {
+  window.addEventListener("load", () => {
+    navigator.serviceWorker.register("/service-worker.js")
+      .catch(error => console.error("Service worker registration failed:", error));
+  });
+}
+</script>
 </script></body></html>
