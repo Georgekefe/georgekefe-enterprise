@@ -49,7 +49,11 @@ main{padding:24px 0 45px}.page.hidden,.hidden{display:none!important}.panel,.car
   <div id="orderStats"></div>
   <div id="ordersAdmin"></div>
 </div>
-  
+  <div class="panel">
+  <h3>Archived Records</h3>
+  <p class="muted">View and restore archived orders and appointments. Records are never permanently deleted here.</p>
+  <div id="archivedAdmin"></div>
+  </div>
 </div></section>
 </main><footer class="footer"><b>GEORGEKEFE ENTERPRISE</b><br>56, Irowo Street, Atosin, Idanre, Ondo State, Nigeria<br>© <span id="year"></span> · Your style, our business</footer><div id="toast"></div>
 <script type="module">
@@ -150,7 +154,7 @@ function drawAdmin(){
 
   el('serviceAdmin').innerHTML=services.map(s=>`<div class="line"><div><b>${safe(s.name)}</b><div class="muted">${safe(s.group)} · ${cash(s.price)}</div></div><div class="actions"><button class="soft" onclick="editService('${s.id}')">Edit</button><button class="danger" onclick="delService('${s.id}')">Remove</button></div></div>`).join('');
 
-  el('appointments').innerHTML=appointments.map(a=>`<div class="line"><div><b>${safe(a.name)} — ${safe(a.service)}</b><div class="muted">${safe(a.phone)} · ${safe(a.date)} ${safe(a.time)}<br>${safe(a.place)} ${safe(a.address||'')}<br>${cash(a.servicePrice)} · ${safe(a.status)}</div></div><div class="actions"><button class="soft" onclick="updateAppointmentStatus('${a.id}','Confirmed')">Confirm</button><button class="soft" onclick="updateAppointmentStatus('${a.id}','Completed')">Complete</button><button class="danger" onclick="updateAppointmentStatus('${a.id}','Cancelled')">Cancel</button></div></div>`).join('')||'<p class="muted">No appointment requests yet.</p>';
+  el('appointments').innerHTML=appointments.filter(a=>!a.archived).map(a=>`<div class="line"><div><b>${safe(a.name)} — ${safe(a.service)}</b><div class="muted">${safe(a.phone)} · ${safe(a.date)} ${safe(a.time)}<br>${safe(a.place)} ${safe(a.address||'')}<br>${cash(a.servicePrice)} · ${safe(a.status)}</div></div><div class="actions"><button class="soft" onclick="updateAppointmentStatus('${a.id}','Confirmed')">Confirm</button><button class="soft" onclick="updateAppointmentStatus('${a.id}','Completed')">Complete</button>${a.status==='Completed'?`<button class="soft" onclick="archiveRecord('appointments','${a.id}')">Archive</button>`:''}<button class="danger" onclick="updateAppointmentStatus('${a.id}','Cancelled')">Cancel</button></div></div>`).join('')||'<p class="muted">No appointment requests yet.</p>';
 
   const pending=orders.filter(o=>o.status==='Pending').length;
   const completed=orders.filter(o=>o.status==='Completed').length;
@@ -167,7 +171,7 @@ function drawAdmin(){
     </div>
   `;
 
-  el('ordersAdmin').innerHTML=orders.length?orders.map(o=>`
+  el('ordersAdmin').innerHTML=orders.filter(o=>!o.archived).length?orders.filter(o=>!o.archived).map(o=>`
     <div class="line">
       <div>
         <b>${safe(o.customerName||'Customer')}</b>
@@ -184,16 +188,71 @@ function drawAdmin(){
         <button class="soft" onclick="updateOrderStatus('${o.id}','Confirmed')">Confirm</button>
         <button class="soft" onclick="updateOrderStatus('${o.id}','Processing')">Processing</button>
         <button class="soft" onclick="updateOrderStatus('${o.id}','Completed')">Complete</button>
+        ${o.status==='Completed'?`<button class="soft" onclick="archiveRecord('orders','${o.id}')">Archive</button>`:''}
         <button class="danger" onclick="updateOrderStatus('${o.id}','Cancelled')">Cancel</button>
       </div>
     </div>
   `).join(''):'<p class="muted">No customer orders yet.</p>';
+const archivedOrders=orders.filter(o=>o.archived);
+const archivedAppointments=appointments.filter(a=>a.archived);
 
+el('archivedAdmin').innerHTML=[
+  ...archivedOrders.map(o=>`
+    <div class="line">
+      <div>
+        <b>Order — ${safe(o.customerName||'Customer')}</b>
+        <div class="muted">
+          ${cash(o.total||0)} · ${safe(o.status||'')}
+        </div>
+      </div>
+      <button class="soft" onclick="restoreRecord('orders','${o.id}')">Restore</button>
+    </div>
+  `),
+  ...archivedAppointments.map(a=>`
+    <div class="line">
+      <div>
+        <b>Appointment — ${safe(a.name||'Customer')}</b>
+        <div class="muted">
+          ${safe(a.service||'')} · ${safe(a.date||'')} · ${safe(a.status||'')}
+        </div>
+      </div>
+      <button class="soft" onclick="restoreRecord('appointments','${a.id}')">Restore</button>
+    </div>
+  `)
+].join('')||'<p class="muted">No archived records yet.</p>';
   el('transportMode').value=settings.transportMode||'both';
   el('fixedCharge').value=settings.fixedCharge||0;
   }
                                                                                     
-window.updateAppointmentStatus=async(id,status)=>{try{await updateDoc(doc(db,'appointments',id),{status}); }catch(e){ say('Unable to update appointment.'); }};
+window.updateAppointmentStatus=async(id,status)=>{try{await updateDoc(doc(db,'appointments',id),{status}); }catch(e){ say('Unable to update appointment.'); }};window.archiveRecord=async(collectionName,id)=>{
+  if(!['orders','appointments'].includes(collectionName))return;
+  if(!confirm('Archive this completed record?'))return;
+
+  try{
+    await updateDoc(doc(db,collectionName,id),{
+      archived:true,
+      archivedAt:Date.now()
+    });
+    say('Record archived successfully.');
+  }catch(e){
+    console.error(e);
+    say('Unable to archive record.');
+  }
+};
+  window.restoreRecord=async(collectionName,id)=>{
+  if(!['orders','appointments'].includes(collectionName))return;
+  if(!confirm('Restore this record to the active list?'))return;
+
+  try{
+    await updateDoc(doc(db,collectionName,id),{
+      archived:false
+    });
+    say('Record restored successfully.');
+  }catch(e){
+    console.error(e);
+    say('Unable to restore record.');
+  }
+};
   window.updateOrderStatus=async(id,status)=>{
   const allowed=['Confirmed','Processing','Completed','Cancelled'];
   if(!allowed.includes(status))return;
