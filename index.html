@@ -23,12 +23,17 @@ main{padding:24px 0 45px}.page.hidden,.hidden{display:none!important}.panel,.car
   border:1px solid var(--line);
   border-radius:13px;
   overflow:hidden;
-  display:flex;
-  flex-direction:column;
+  display:flex !important;
+  flex-direction:column !important;
+  align-items:stretch !important;
+  position:relative !important;
+  height:auto !important;
 }
-
 .photo{
-  height:180px;
+  height:150px;
+  flex:0 0 150px;
+  width:100%;
+  position:static;
   background:#ffffff;
   display:grid;
   place-items:center;
@@ -43,6 +48,9 @@ main{padding:24px 0 45px}.page.hidden,.hidden{display:none!important}.panel,.car
 }
 
 .info{
+  position:static;
+  width:100%;
+  flex:0 0 auto;
   padding:11px;
   display:flex;
   flex-direction:column;
@@ -55,7 +63,7 @@ main{padding:24px 0 45px}.page.hidden,.hidden{display:none!important}.panel,.car
 }.info h3{font-size:15px;margin:0 0 7px}.price{font-weight:900;color:#765519;margin:8px 0}.pill{font-size:11px;background:#f1eee6;border-radius:20px;padding:4px 8px}
 .info button{width:100%;margin-top:7px}.line{padding:12px 0;border-bottom:1px solid var(--line);display:flex;justify-content:space-between;gap:10px;align-items:center}.actions{display:flex;gap:6px;flex-wrap:wrap}.actions button{padding:8px 10px}.notice{background:#fff7e5;border:1px solid #efdfb9;border-radius:9px;padding:11px;font-size:13px;line-height:1.6}
 .footer{text-align:center;padding:24px;font-size:12px;line-height:1.8}.footer b{color:var(--gold)}#toast{display:none;position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:#171717;color:white;padding:12px 18px;border-radius:25px;z-index:9;max-width:90%}
-@media(max-width:620px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.photo{height:150px}.info{padding:8px}.info h3{font-size:13px}.info button{font-size:12px;padding:9px 5px}}
+@media(max-width:620px){.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.photo{height:120px;flex-basis:120px}.info{padding:8px}.info h3{font-size:13px}.info button{font-size:12px;padding:9px 5px}}
 </style>
 </head>
 <body>
@@ -72,7 +80,7 @@ main{padding:24px 0 45px}.page.hidden,.hidden{display:none!important}.panel,.car
 <section id="contact" class="page hidden"><div class="panel"><h2>Contact Georgekefe Enterprise</h2><p>56, Irowo Street, Atosin, Idanre, Ondo State, Nigeria</p><p>WhatsApp: 07066455665</p><p>georgekefeenterprise@gmail.com</p><button class="primary" onclick="window.open('https://wa.me/2347066455665','_blank')">Chat on WhatsApp</button></div></section>
 <section id="admin" class="page hidden"><div id="loginBox" class="panel"><h2>Owner login</h2><p class="muted">Use your existing owner account. Your wife can use this same owner login.</p><div class="field"><label>Email</label><input id="email" type="email"></div><div class="field"><label>Password</label><input id="password" type="password"></div><button class="primary" onclick="login()">Sign in</button><p id="loginError" class="muted"></p></div>
 <div id="dashboard" class="hidden"><div class="panel"><div class="row"><h2>Owner dashboard</h2><button class="soft" onclick="logout()">Sign out</button></div><div id="firebaseStatus" class="muted">Connecting…</div></div>
-<div class="panel"><h3>Add / edit product</h3><form id="productForm" onsubmit="saveProduct(event)"><input id="pid" type="hidden"><div class="field"><label>Product name</label><input id="pname" required></div><div class="row"><div class="field"><label>Price (₦)</label><input id="pprice" type="number" min="0" required></div><div class="field"><label>Quantity</label><input id="pqty" type="number" min="0" value="0"></div></div><div class="field"><label>Category</label><select id="pcat"><option>Barbing Equipment</option><option>Female Hairdressing Equipment</option><option>Hair dyes</option><option>Clippers</option><option>Blades & parts</option><option>Grooming products</option><option>Brushes & combs</option><option>Other</option></select></div><div class="field"><label>Product image (optional, max 700 KB)</label><input id="pimage" type="file" accept="image/*"></div><button class="primary">Save product</button> <button type="button" class="soft" onclick="clearProduct()">Clear</button></form><div id="productAdmin"></div></div>
+<div class="panel"><h3>Add / edit product</h3><form id="productForm" onsubmit="saveProduct(event)"><input id="pid" type="hidden"><div class="field"><label>Product name</label><input id="pname" required></div><div class="row"><div class="field"><label>Price (₦)</label><input id="pprice" type="number" min="0" required></div><div class="field"><label>Quantity</label><input id="pqty" type="number" min="0" value="0"></div></div><div class="field"><label>Category</label><select id="pcat"><option>Barbing Equipment</option><option>Female Hairdressing Equipment</option><option>Hair dyes</option><option>Clippers</option><option>Blades & parts</option><option>Grooming products</option><option>Brushes & combs</option><option>Other</option></select></div><div class="field"><label>Product image (automatically resized and compressed)</label><input id="pimage" type="file" accept="image/*"></div><button class="primary">Save product</button> <button type="button" class="soft" onclick="clearProduct()">Clear</button></form><div id="productAdmin"></div></div>
 <div class="panel"><h3>Manage services & prices</h3><form id="serviceForm" onsubmit="saveService(event)"><input id="sid" type="hidden"><div class="field"><label>Category</label><select id="sgroup"><option>Men's Barbing</option><option>Ladies' Hairdressing</option></select></div><div class="field"><label>Service name</label><input id="sname" required></div><div class="field"><label>Price (₦)</label><input id="sprice" type="number" min="0" required></div><button class="primary">Save service</button> <button type="button" class="soft" onclick="clearService()">Clear</button></form><div id="serviceAdmin"></div></div>
 <div class="panel"><h3>Home-service transport</h3><div class="field"><label>Charging option</label><select id="transportMode"><option value="fixed">Fixed charge</option><option value="distance">Distance-based (manual quote)</option><option value="both">Both options</option></select></div><div class="field"><label>Fixed charge (₦)</label><input id="fixedCharge" type="number" min="0" value="0"></div><div class="notice">Distance-based quotes are confirmed manually with the customer; automatic road-distance calculation is not included.</div><button class="primary" onclick="saveSettings()">Save transport settings</button></div>
 
@@ -173,7 +181,98 @@ el('orderResult').textContent='Saving your order. Please wait...';
 window.book=async()=>{let s=services.find(x=>x.id===el('service').value),name=el('custName').value.trim(),phone=el('custPhone').value.trim(),date=el('date').value,time=el('time').value,place=el('place').value,address=el('address').value.trim();if(!s||!name||!phone||!date||!time)return say('Please complete all required booking fields.');if(place==='Home service'&&!address)return say('Please enter your home address.');let b={name,phone,group:s.group,service:s.name,servicePrice:Number(s.price),place,address:place==='Home service'?address:'',date,time,notes:el('notes').value,status:'Pending',createdAt:Date.now()};try{await addDoc(collection(db,'appointments'),b)}catch(e){console.error(e);say('Online saving failed; WhatsApp will still open.')}let msg=`Georgekefe Enterprise — appointment request\nName: ${name}\nPhone: ${phone}\nCategory: ${s.group}\nService: ${s.name}\nService price: ${cash(s.price)}\nLocation: ${place}${address?'\nAddress: '+address:''}\nDate: ${date}\nTime: ${time}\nDetails: ${b.notes}\nTransport charge: Owner to confirm\nPlease confirm my appointment.`;window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(msg),'_blank')};
 window.login=async()=>{try{let c=await signInWithEmailAndPassword(auth,el('email').value.trim(),el('password').value);if(c.user.uid!==OWNER){await signOut(auth);throw Error('This account is not authorised as the owner.')}say('Welcome to your dashboard.')}catch(e){el('loginError').textContent=e.message}};
 window.logout=async()=>{if(stopAppts)stopAppts();stopAppts=null;await signOut(auth)};
-window.saveProduct=async e=>{e.preventDefault();if(!user)return;let id=el('pid').value,old=products.find(p=>p.id===id),f=el('pimage').files[0],image=old?.image||'';if(f){if(f.size>700000)return say('Choose an image smaller than 700 KB.');image=await new Promise((resolve,reject)=>{let r=new FileReader();r.onload=()=>resolve(r.result);r.onerror=reject;r.readAsDataURL(f)})}let d={name:el('pname').value.trim(),price:Number(el('pprice').value),qty:Number(el('pqty').value||0),category:el('pcat').value,image};try{id?await setDoc(doc(db,'products',id),d):await addDoc(collection(db,'products'),d);clearProduct();say('Product saved.')}catch(err){say('Could not save product. Check Firestore rules.')}};
+
+async function resizeProductImage(file){
+  if(!file.type.startsWith('image/')){
+    throw new Error('Please select a valid image.');
+  }
+
+  if(file.size>10*1024*1024){
+    throw new Error('Original image must be smaller than 10 MB.');
+  }
+
+  const bitmap=await createImageBitmap(file);
+  const maxSize=800;
+  let scale=Math.min(1,maxSize/Math.max(bitmap.width,bitmap.height));
+
+  const canvas=document.createElement('canvas');
+  const ctx=canvas.getContext('2d');
+
+  let blob=null;
+
+  for(let size=0;size<4;size++){
+    canvas.width=Math.round(bitmap.width*scale);
+    canvas.height=Math.round(bitmap.height*scale);
+
+    ctx.fillStyle='#ffffff';
+    ctx.fillRect(0,0,canvas.width,canvas.height);
+    ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+
+    for(let quality of [0.82,0.72,0.62,0.52]){
+      blob=await new Promise(resolve=>
+        canvas.toBlob(resolve,'image/jpeg',quality)
+      );
+
+      if(blob && blob.size<=700000)break;
+    }
+
+    if(blob && blob.size<=700000)break;
+
+    scale*=0.8;
+  }
+
+  bitmap.close();
+
+  if(!blob || blob.size>700000){
+    throw new Error('Image is too large. Please choose another image.');
+  }
+
+  return await new Promise((resolve,reject)=>{
+    const reader=new FileReader();
+    reader.onload=()=>resolve(reader.result);
+    reader.onerror=reject;
+    reader.readAsDataURL(blob);
+  });
+}
+  
+
+window.saveProduct=async e=>{
+  e.preventDefault();
+  if(!user)return;
+
+  try{
+    let id=el('pid').value;
+    let old=products.find(p=>p.id===id);
+    let f=el('pimage').files[0];
+    let image=old?.image||'';
+
+    if(f){
+      image=await resizeProductImage(f);
+    }
+
+    let d={
+      name:el('pname').value.trim(),
+      price:Number(el('pprice').value),
+      qty:Number(el('pqty').value||0),
+      category:el('pcat').value,
+      image
+    };
+
+    if(id){
+      await setDoc(doc(db,'products',id),d);
+    }else{
+      await addDoc(collection(db,'products'),d);
+    }
+
+    clearProduct();
+    say('Product saved.');
+
+  }catch(err){
+    console.error(err);
+    say(err.message||'Could not save product. Check Firestore rules.');
+  }
+};
+  
 window.editProduct=id=>{let p=products.find(x=>x.id===id);if(!p)return;el('pid').value=id;el('pname').value=p.name;el('pprice').value=p.price;el('pqty').value=p.qty;el('pcat').value=p.category;window.scrollTo(0,document.body.scrollHeight)};
 window.delProduct=async id=>{if(confirm('Remove this product?'))await deleteDoc(doc(db,'products',id))};
 window.clearProduct=()=>{el('productForm').reset();el('pid').value=''};
