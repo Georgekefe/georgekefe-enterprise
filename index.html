@@ -422,7 +422,10 @@ function drawAdmin(){
           <br><b>Total: ${cash(o.total||0)}</b>
           <br>Details: ${safe(o.details||'None')}
           <br>Date: ${o.createdAt?new Date(o.createdAt).toLocaleString('en-NG'):'Not available'}
-          <br>Status: <b>${safe(o.status||'Pending')}</b>
+          <br>Order status: <b>${safe(o.status||'Pending')}</b>
+<br>Payment method: <b>${safe(o.paymentMethod||'Not specified')}</b>
+<br>Payment status: <b>${o.paymentStatus==='paid'?'PAID':o.paymentStatus==='pending'?'Awaiting payment':'UNPAID'}</b>
+<br>Payment amount: <b>${o.paymentStatus==='paid'?cash(o.paymentAmount||0):'Not paid'}</b>
         </div>
       </div>
       <div class="actions">
