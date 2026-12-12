@@ -52,9 +52,56 @@ export const handler = async (event) => {
     if (
   !response.ok ||
   !result.status ||
-  result.data?.status !== "success" ||
   result.data?.reference !== reference
 ) {
+  return {
+    statusCode: 400,
+    headers,
+    body: "<h2>Payment verification could not be completed.</h2><p>Please contact Georgekefe Enterprise.</p>"
+  };
+}
+
+if (result.data?.status !== "success") {
+  if (["failed", "abandoned"].includes(result.data?.status)) {
+    const database = getDatabase();
+
+    const failedOrder = await database
+      .collection("orders")
+      .where("paymentReference", "==", reference)
+      .limit(1)
+      .get();
+
+    if (!failedOrder.empty) {
+      const orderRef = failedOrder.docs[0].ref;
+
+      await database.runTransaction(async (transaction) => {
+        const latest = await transaction.get(orderRef);
+
+        if (!latest.exists) return;
+
+        const current = latest.data();
+
+        if (
+          current.paymentStatus === "pending" &&
+          current.paymentReference === reference &&
+          current.paymentMethod === "paystack" &&
+          current.status === "Pending"
+        ) {
+          transaction.update(orderRef, {
+            paymentStatus: "unpaid"
+          });
+        }
+      });
+    }
+  }
+
+  return {
+    statusCode: 400,
+    headers,
+    body: "<h2>Payment was not successful.</h2><p>You may return to the shop and try again.</p>"
+  };
+}
+    {
   return {
     statusCode: 400,
     headers,
