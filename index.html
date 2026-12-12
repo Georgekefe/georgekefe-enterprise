@@ -502,7 +502,24 @@ window.updateAppointmentStatus=async(id,status)=>{try{await updateDoc(doc(db,'ap
   if(!allowed.includes(status))return;
 
   try{
-    await updateDoc(doc(db,'orders',id),{status});
+    const orderRef=doc(db,'orders',id);
+    const orderSnap=await getDoc(orderRef);
+
+    if(!orderSnap.exists()){
+      return say('Order not found.');
+    }
+
+    const order=orderSnap.data();
+
+    if(
+      status!=='Cancelled' &&
+      order.paymentMethod==='paystack' &&
+      order.paymentStatus!=='paid'
+    ){
+      return say('Payment has not been verified. This order cannot be processed yet.');
+    }
+
+    await updateDoc(orderRef,{status});
     say('Order status updated.');
   }catch(e){
     console.error(e);
