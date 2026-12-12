@@ -135,7 +135,7 @@ export const handler = async (event) => {
           currency: "NGN",
           reference,
           callback_url:
-            "https://georgekefe-enterprise.netlify.app/payment-return.html"
+            "https://georgekefe-enterprise.netlify.app/.netlify/functions/paystack-verify"
         })
       }
     );
