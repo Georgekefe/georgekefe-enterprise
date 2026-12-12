@@ -49,13 +49,17 @@ export const handler = async (event) => {
 
     const result = await response.json();
 
-    if (!response.ok || !result.status ||
-        result.data?.status !== "success") {
-      return {
-        statusCode: 400,
-        headers,
-        body: "<h2>Payment was not confirmed.</h2><p>Please contact Georgekefe Enterprise.</p>"
-      };
+    if (
+  !response.ok ||
+  !result.status ||
+  result.data?.status !== "success" ||
+  result.data?.reference !== reference
+) {
+  return {
+    statusCode: 400,
+    headers,
+    body: "<h2>Payment was not confirmed.</h2><p>Please contact Georgekefe Enterprise.</p>"
+  };
     }
 
     const database = getDatabase();
@@ -76,25 +80,63 @@ export const handler = async (event) => {
 
     const orderDoc = snapshot.docs[0];
     const order = orderDoc.data();
+   if (order.paymentMethod !== "paystack") {
+  throw new Error("This order was not placed for Paystack payment.");
+}
 
+if (order.status !== "Pending") {
+  throw new Error("This order is no longer pending.");
+}
+
+if (
+  order.paymentStatus !== "pending" &&
+  order.paymentStatus !== "paid"
+) {
+  throw new Error("No valid payment attempt exists for this order.");
+}
     const verifiedAmount = Number(result.data.amount);
     const expectedAmount = Math.round(
       Number(order.paymentAmount) * 100
     );
 
     if (
-      result.data.currency !== "NGN" ||
-      verifiedAmount !== expectedAmount
-    ) {
-      throw new Error("Payment amount or currency does not match.");
+  result.data.currency !== "NGN" ||
+  !Number.isFinite(expectedAmount) ||
+  expectedAmount <= 0 ||
+  verifiedAmount !== expectedAmount ||
+  String(result.data.customer?.email || "").trim().toLowerCase()
+    String(order.email || "").trim().toLowerCase()
+) {
+  throw new Error("Payment details do not match the order.");
     }
 
-    if (order.paymentStatus !== "paid") {
-      await orderDoc.ref.update({
-        paymentStatus: "paid",
-        paymentVerifiedAt: Date.now()
-      });
-    }
+    await database.runTransaction(async (transaction) => {
+  const latest = await transaction.get(orderDoc.ref);
+
+  if (!latest.exists) {
+    throw new Error("Order no longer exists.");
+  }
+
+  const current = latest.data();
+
+  if (current.paymentStatus === "paid") {
+    return;
+  }
+
+  if (
+    current.paymentStatus !== "pending" ||
+    current.paymentReference !== reference ||
+    current.paymentMethod !== "paystack" ||
+    current.status !== "Pending"
+  ) {
+    throw new Error("Payment attempt no longer matches this order.");
+  }
+
+  transaction.update(orderDoc.ref, {
+    paymentStatus: "paid",
+    paymentVerifiedAt: Date.now()
+  });
+});
 
     return {
       statusCode: 200,
