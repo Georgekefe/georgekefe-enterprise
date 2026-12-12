@@ -104,7 +104,7 @@ if (
   !Number.isFinite(expectedAmount) ||
   expectedAmount <= 0 ||
   verifiedAmount !== expectedAmount ||
-  String(result.data.customer?.email || "").trim().toLowerCase()
+    String(result.data.customer?.email || "").trim().toLowerCase() !==
     String(order.email || "").trim().toLowerCase()
 ) {
   throw new Error("Payment details do not match the order.");
