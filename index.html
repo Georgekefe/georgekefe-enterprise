@@ -114,7 +114,14 @@ main{padding:24px 0 45px}.page.hidden,.hidden{display:none!important}.panel,.car
       <label>Your email address (for online payment)</label>
       <input id="buyerEmail" type="email" placeholder="example@email.com">
     </div>
-
+<div class="field">
+  <label>Choose payment method</label>
+  <select id="paymentMethod">
+    <option value="paystack">Pay online with Paystack</option>
+    <option value="bank">Bank transfer</option>
+    <option value="shop">Pay at the shop</option>
+  </select>
+</div>
     <div class="field">
       <label>Delivery / collection details</label>
       <textarea id="buyerDetails"></textarea>
@@ -175,10 +182,19 @@ window.sendOrder=async()=>{
 
   const name=el('buyerName').value.trim();
   const phone=el('buyerPhone').value.trim();
+  const email=el('buyerEmail').value.trim();
   const details=el('buyerDetails').value.trim();
+  const method=el('paymentMethod').value;
 
   if(!name)return say('Enter your name.');
   if(!phone)return say('Enter your phone number.');
+
+  if(method==='paystack'){
+    if(!email)return say('Enter your email for online payment.');
+    if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){
+      return say('Enter a valid email address.');
+    }
+  }
 
   let total=0;
 
@@ -196,6 +212,8 @@ window.sendOrder=async()=>{
     };
   });
 
+  if(total<=0)return say('Your order total is invalid.');
+
   const messageItems=orderItems.map(item=>
     `${item.name} x ${item.quantity} — ${cash(item.price*item.quantity)}`
   );
@@ -203,16 +221,21 @@ window.sendOrder=async()=>{
   const msg=`Hello Georgekefe Enterprise, I want to place an order.
 Name: ${name}
 Phone: ${phone}
+Email: ${email||'Not provided'}
 ${messageItems.join('\n')}
 Estimated total: ${cash(total)}
+Payment method: ${method}
 Details: ${details}`;
-el('orderResult').textContent='Saving your order. Please wait...';
-  window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(msg),'_blank');
+
+  el('orderResult').textContent='Saving your order. Please wait...';
 
   try{
-    await addDoc(collection(db,'orders'),{
+    const orderRef=await addDoc(collection(db,'orders'),{
       customerName:name,
       phone,
+      email,
+      paymentMethod:method,
+      paymentStatus:'unpaid',
       items:orderItems,
       total,
       details,
@@ -221,9 +244,45 @@ el('orderResult').textContent='Saving your order. Please wait...';
     });
 
     el('orderResult').textContent='Order saved successfully!';
+
+    if(method==='paystack'){
+      el('orderResult').textContent='Connecting to Paystack...';
+
+      const response=await fetch(
+        '/.netlify/functions/paystack-initialize',
+        {
+          method:'POST',
+          headers:{'Content-Type':'application/json'},
+          body:JSON.stringify({
+            orderId:orderRef.id,
+            email
+          })
+        }
+      );
+
+      const result=await response.json();
+
+      if(!response.ok||!result.authorization_url){
+        throw new Error(result.error||'Could not start payment.');
+      }
+
+      window.location.href=result.authorization_url;
+      return;
+    }
+
+    const whatsappMessage=msg;
+
+    window.open(
+      'https://wa.me/'+WA+'?text='+encodeURIComponent(whatsappMessage),
+      '_blank'
+    );
+
+    el('orderResult').textContent='Order saved! Continue on WhatsApp to complete your order.';
+
   }catch(e){
-    console.error('Order saving error:',e);
-    el('orderResult').textContent='Order failed: '+(e.code||e.message);
+    console.error('Order/payment error:',e);
+    el('orderResult').textContent=
+      'Order/payment error: '+(e.message||'Please try again.');
   }
 };
   
