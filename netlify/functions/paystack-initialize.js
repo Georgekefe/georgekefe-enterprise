@@ -76,13 +76,37 @@ export const handler = async (event) => {
       };
     }
 
-    if (order.paymentStatus === "paid") {
-      return {
-        statusCode: 409,
-        headers,
-        body: JSON.stringify({ error: "This order has already been paid." })
-      };
-    }
+    if (order.paymentMethod !== "paystack") {
+  return {
+    statusCode: 400,
+    headers,
+    body: JSON.stringify({ error: "This order was not placed for online payment." })
+  };
+}
+
+if (order.status !== "Pending") {
+  return {
+    statusCode: 409,
+    headers,
+    body: JSON.stringify({ error: "This order is no longer pending." })
+  };
+}
+
+if (order.paymentStatus !== "unpaid") {
+  return {
+    statusCode: 409,
+    headers,
+    body: JSON.stringify({ error: "This order cannot start another payment." })
+  };
+}
+
+if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(email).trim())) {
+  return {
+    statusCode: 400,
+    headers,
+    body: JSON.stringify({ error: "Please provide a valid email address." })
+  };
+}
 
     if (!Array.isArray(order.items) || order.items.length === 0) {
       throw new Error("Order has no valid items.");
@@ -119,7 +143,8 @@ export const handler = async (event) => {
       throw new Error("Invalid payment amount.");
     }
 
-    const reference = "GKE-" + orderId + "-" + Date.now();
+    const reference = "GKE-" + orderId + "-" + Date.now() + "-" +
+  Math.random().toString(36).slice(2, 10);
 
     const response = await fetch(
       "https://api.paystack.co/transaction/initialize",
@@ -146,12 +171,23 @@ export const handler = async (event) => {
       throw new Error(result.message || "Paystack could not start payment.");
     }
 
-    await orderRef.update({
-      paymentStatus: "pending",
-      paymentReference: reference,
-      paymentAmount: total,
-      paymentCurrency: "NGN"
-    });
+    await database.runTransaction(async (transaction) => {
+  const latest = await transaction.get(orderRef);
+
+  if (!latest.exists ||
+      latest.data().paymentStatus !== "unpaid" ||
+      latest.data().status !== "Pending" ||
+      latest.data().paymentMethod !== "paystack") {
+    throw new Error("This order is no longer available for payment.");
+  }
+
+  transaction.update(orderRef, {
+    paymentStatus: "pending",
+    paymentReference: reference,
+    paymentAmount: total,
+    paymentCurrency: "NGN"
+  });
+});
 
     return {
       statusCode: 200,
