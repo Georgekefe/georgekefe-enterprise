@@ -1,3 +1,4 @@
+
 import admin from "firebase-admin";
 
 function getDatabase() {
@@ -31,8 +32,10 @@ export const handler = async (event) => {
       };
     }
 
-    if (!process.env.PAYSTACK_SECRET_KEY ||
-        !process.env.FIREBASE_SERVICE_ACCOUNT) {
+    if (
+      !process.env.PAYSTACK_SECRET_KEY ||
+      !process.env.FIREBASE_SERVICE_ACCOUNT
+    ) {
       throw new Error("Payment service is not configured.");
     }
 
@@ -47,66 +50,24 @@ export const handler = async (event) => {
       }
     );
 
-    const result = await response.json();
+    let result;
+
+try {
+  result = await response.json();
+} catch {
+  throw new Error("Paystack response could not be read. Payment requires checking.");
+}
 
     if (
-  !response.ok ||
-  !result.status ||
-  result.data?.reference !== reference
-) {
-  return {
-    statusCode: 400,
-    headers,
-    body: "<h2>Payment verification could not be completed.</h2><p>Please contact Georgekefe Enterprise.</p>"
-  };
-}
-
-if (result.data?.status !== "success") {
-  if (["failed", "abandoned"].includes(result.data?.status)) {
-    const database = getDatabase();
-
-    const failedOrder = await database
-      .collection("orders")
-      .where("paymentReference", "==", reference)
-      .limit(1)
-      .get();
-
-    if (!failedOrder.empty) {
-      const orderRef = failedOrder.docs[0].ref;
-
-      await database.runTransaction(async (transaction) => {
-        const latest = await transaction.get(orderRef);
-
-        if (!latest.exists) return;
-
-        const current = latest.data();
-
-        if (
-          current.paymentStatus === "pending" &&
-          current.paymentReference === reference &&
-          current.paymentMethod === "paystack" &&
-          current.status === "Pending"
-        ) {
-          transaction.update(orderRef, {
-            paymentStatus: "unpaid"
-          });
-        }
-      });
-    }
-  }
-
-  return {
-    statusCode: 400,
-    headers,
-    body: "<h2>Payment was not successful.</h2><p>You may return to the shop and try again.</p>"
-  };
-}
-    {
-  return {
-    statusCode: 400,
-    headers,
-    body: "<h2>Payment was not confirmed.</h2><p>Please contact Georgekefe Enterprise.</p>"
-  };
+      !response.ok ||
+      !result.status ||
+      result.data?.reference !== reference
+    ) {
+      return {
+        statusCode: 400,
+        headers,
+        body: "<h2>Payment verification could not be completed.</h2><p>Please contact Georgekefe Enterprise.</p>"
+      };
     }
 
     const database = getDatabase();
@@ -125,40 +86,71 @@ if (result.data?.status !== "success") {
       };
     }
 
-    const orderDoc = snapshot.docs[0];
-    const order = orderDoc.data();
-   if (order.paymentMethod !== "paystack") {
-  throw new Error("This order was not placed for Paystack payment.");
-}
+    const orderRef = snapshot.docs[0].ref;
+    const order = snapshot.docs[0].data();
+    const paystackStatus = result.data.status;
 
-if (order.status !== "Pending") {
-  throw new Error("This order is no longer pending.");
-}
+    if (order.paymentMethod !== "paystack") {
+  throw new Error("This order is not available for payment verification.");
+    }
 
-if (
-  order.paymentStatus !== "pending" &&
-  order.paymentStatus !== "paid"
-) {
-  throw new Error("No valid payment attempt exists for this order.");
-}
+    if (["failed", "abandoned"].includes(paystackStatus)) {
+      await database.runTransaction(async (transaction) => {
+        const latest = await transaction.get(orderRef);
+
+        if (!latest.exists) return;
+
+        const current = latest.data();
+
+        if (
+          current.paymentReference === reference &&
+          ["pending", "initializing"].includes(current.paymentStatus) &&
+          current.paymentMethod === "paystack"
+        ) {
+          transaction.update(orderRef, {
+            paymentStatus: "unpaid",
+            paymentReference: admin.firestore.FieldValue.delete(),
+            paymentAmount: admin.firestore.FieldValue.delete(),
+            paymentCurrency: admin.firestore.FieldValue.delete(),
+            paymentLockToken: admin.firestore.FieldValue.delete(),
+            paymentStartedAt: admin.firestore.FieldValue.delete()
+          });
+        }
+      });
+
+      return {
+        statusCode: 400,
+        headers,
+        body: "<h2>Payment was not successful.</h2><p>You may return to the shop and try again.</p><p><a href='https://georgekefe-enterprise.netlify.app/'>Return to Shop</a></p>"
+      };
+    }
+
+    if (paystackStatus !== "success") {
+      return {
+        statusCode: 400,
+        headers,
+        body: "<h2>Payment is not yet confirmed.</h2><p>Please wait and contact Georgekefe Enterprise if necessary. Do not pay again yet.</p>"
+      };
+    }
+
     const verifiedAmount = Number(result.data.amount);
     const expectedAmount = Math.round(
       Number(order.paymentAmount) * 100
     );
 
     if (
-  result.data.currency !== "NGN" ||
-  !Number.isFinite(expectedAmount) ||
-  expectedAmount <= 0 ||
-  verifiedAmount !== expectedAmount ||
-    String(result.data.customer?.email || "").trim().toLowerCase() !==
-    String(order.email || "").trim().toLowerCase()
-) {
-  throw new Error("Payment details do not match the order.");
+      result.data.currency !== "NGN" ||
+      !Number.isFinite(expectedAmount) ||
+      expectedAmount <= 0 ||
+      verifiedAmount !== expectedAmount ||
+      String(result.data.customer?.email || "").trim().toLowerCase() !==
+        String(order.email || "").trim().toLowerCase()
+    ) {
+      throw new Error("Payment details do not match the order.");
     }
-
-    await database.runTransaction(async (transaction) => {
-  const latest = await transaction.get(orderDoc.ref);
+    
+await database.runTransaction(async (transaction) => {
+  const latest = await transaction.get(orderRef);
 
   if (!latest.exists) {
     throw new Error("Order no longer exists.");
@@ -166,25 +158,100 @@ if (
 
   const current = latest.data();
 
+  if (
+  current.paymentReference !== reference ||
+  current.paymentMethod !== "paystack"
+) {
+  throw new Error("Payment attempt no longer matches this order.");
+  }
+
+  // Prevent duplicate stock deduction.
   if (current.paymentStatus === "paid") {
     return;
   }
 
   if (
-    current.paymentStatus !== "pending" ||
-    current.paymentReference !== reference ||
-    current.paymentMethod !== "paystack" ||
-    current.status !== "Pending"
+    !["pending", "initializing"].includes(current.paymentStatus)
   ) {
-    throw new Error("Payment attempt no longer matches this order.");
+    throw new Error("Payment attempt is not valid.");
   }
 
-  transaction.update(orderDoc.ref, {
+  const items = current.items;
+
+  let stockIsValid =
+    Array.isArray(items) &&
+    items.length > 0 &&
+    items.length <= 30;
+
+  const productIds = stockIsValid
+    ? items.map(item => item.productId)
+    : [];
+
+  if (
+    stockIsValid &&
+    (
+      productIds.some(id => typeof id !== "string" || !id.trim()) ||
+      new Set(productIds).size !== productIds.length
+    )
+  ) {
+    stockIsValid = false;
+  }
+
+  let productRefs = [];
+  let productSnapshots = [];
+
+  if (stockIsValid) {
+    for (const item of items) {
+      if (
+        !Number.isInteger(item.quantity) ||
+        item.quantity < 1 ||
+        item.quantity > 100
+      ) {
+        stockIsValid = false;
+        break;
+      }
+
+      productRefs.push(
+        database.collection("products").doc(item.productId)
+      );
+    }
+  }
+
+  // Read every product before making any transaction writes.
+  if (stockIsValid) {
+    productSnapshots = await transaction.getAll(...productRefs);
+
+    stockIsValid = productSnapshots.every((snapshot, index) => {
+      if (!snapshot.exists) return false;
+
+      const stock = Number(snapshot.data().qty);
+      return (
+        Number.isInteger(stock) &&
+        stock >= items[index].quantity
+      );
+    });
+  }
+
+  if (stockIsValid) {
+    productSnapshots.forEach((snapshot, index) => {
+      const product = snapshot.data();
+
+      transaction.update(productRefs[index], {
+        qty: Number(product.qty) - items[index].quantity
+      });
+    });
+  }
+
+  transaction.update(orderRef, {
     paymentStatus: "paid",
-    paymentVerifiedAt: Date.now()
+    paymentVerifiedAt: Date.now(),
+    paymentLockToken: admin.firestore.FieldValue.delete(),
+    stockDeductionStatus: stockIsValid
+      ? "deducted"
+      : "review_required"
   });
 });
-
+    
     return {
       statusCode: 200,
       headers,
@@ -218,3 +285,4 @@ if (
     };
   }
 };
+          
