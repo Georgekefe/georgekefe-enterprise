@@ -127,7 +127,7 @@ main{padding:24px 0 45px}.page.hidden,.hidden{display:none!important}.panel,.car
       <textarea id="buyerDetails"></textarea>
     </div>
 
-    <button class="primary" onclick="sendOrder()">Send order on WhatsApp</button>
+    <button id="sendOrderBtn" class="primary" onclick="sendOrder()">Send order on WhatsApp</button>
   </div>
 </section>
   
@@ -177,7 +177,10 @@ window.addCart=id=>{let c=cart.find(x=>x.id===id);c?c.qty++:cart.push({id,qty:1}
 function drawCart(){let sum=0;el('cartItems').innerHTML=cart.map(c=>{let p=products.find(x=>x.id===c.id);if(!p)return'';sum+=Number(p.price||0)*c.qty;return`<div class="line"><b>${safe(p.name)} × ${c.qty}<br><small>${cash(p.price)} each</small></b><div class="actions"><button class="soft" onclick="qty('${c.id}',-1)">−</button><button class="soft" onclick="qty('${c.id}',1)">+</button><button class="danger" onclick="removeCart('${c.id}')">×</button></div></div>`}).join('')||'<p>Your cart is empty.</p>';el('total').textContent='Estimated total: '+cash(sum);el('count').textContent=cart.reduce((a,c)=>a+c.qty,0)}
 window.qty=(id,n)=>{let c=cart.find(x=>x.id===id);if(c)c.qty+=n;cart=cart.filter(x=>x.qty>0);drawCart()};window.removeCart=id=>{cart=cart.filter(x=>x.id!==id);drawCart()};
 
+let orderSubmitting = false;
+
 window.sendOrder=async()=>{
+  if(orderSubmitting)return say('Your order is already being processed.');
   if(!cart.length)return say('Your cart is empty.');
 
   const name=el('buyerName').value.trim();
@@ -227,6 +230,14 @@ Estimated total: ${cash(total)}
 Payment method: ${method}
 Details: ${details}`;
 
+  orderSubmitting=true;
+  const orderButton=el('sendOrderBtn');
+if(orderButton){
+  orderButton.disabled=true;
+  orderButton.textContent='Please wait...';
+}
+  let orderSaved=false;
+
   el('orderResult').textContent='Saving your order. Please wait...';
 
   try{
@@ -242,6 +253,8 @@ Details: ${details}`;
       status:'Pending',
       createdAt:Date.now()
     });
+
+    orderSaved=true;
 
     el('orderResult').textContent='Order saved successfully!';
 
@@ -270,22 +283,37 @@ Details: ${details}`;
       return;
     }
 
-    const whatsappMessage=msg;
-
     window.open(
-      'https://wa.me/'+WA+'?text='+encodeURIComponent(whatsappMessage),
+      'https://wa.me/'+WA+'?text='+encodeURIComponent(msg),
       '_blank'
     );
 
     el('orderResult').textContent='Order saved! Continue on WhatsApp to complete your order.';
-
+    orderSubmitting=false;
+if(orderButton){
+  orderButton.disabled=false;
+  orderButton.textContent='Send order on WhatsApp';
+  }
   }catch(e){
     console.error('Order/payment error:',e);
-    el('orderResult').textContent=
-      'Order/payment error: '+(e.message||'Please try again.');
+
+    el('orderResult').textContent=orderSaved
+      ? 'Your order was saved, but payment could not be confirmed. Please contact the shop before trying again.'
+      : 'Order error: '+(e.message||'Please try again.');
+
+      if(orderButton){
+      if(orderSaved){
+        orderButton.disabled=true;
+        orderButton.textContent='Order saved — contact the shop';
+      }else{
+        orderSubmitting=false;
+        orderButton.disabled=false;
+        orderButton.textContent='Send order on WhatsApp';
+      }
+      }
   }
 };
-  
+    
 window.book=async()=>{let s=services.find(x=>x.id===el('service').value),name=el('custName').value.trim(),phone=el('custPhone').value.trim(),date=el('date').value,time=el('time').value,place=el('place').value,address=el('address').value.trim();if(!s||!name||!phone||!date||!time)return say('Please complete all required booking fields.');if(place==='Home service'&&!address)return say('Please enter your home address.');let b={name,phone,group:s.group,service:s.name,servicePrice:Number(s.price),place,address:place==='Home service'?address:'',date,time,notes:el('notes').value,status:'Pending',createdAt:Date.now()};try{await addDoc(collection(db,'appointments'),b)}catch(e){console.error(e);say('Online saving failed; WhatsApp will still open.')}let msg=`Georgekefe Enterprise — appointment request\nName: ${name}\nPhone: ${phone}\nCategory: ${s.group}\nService: ${s.name}\nService price: ${cash(s.price)}\nLocation: ${place}${address?'\nAddress: '+address:''}\nDate: ${date}\nTime: ${time}\nDetails: ${b.notes}\nTransport charge: Owner to confirm\nPlease confirm my appointment.`;window.open('https://wa.me/'+WA+'?text='+encodeURIComponent(msg),'_blank')};
 window.login=async()=>{try{let c=await signInWithEmailAndPassword(auth,el('email').value.trim(),el('password').value);if(c.user.uid!==OWNER){await signOut(auth);throw Error('This account is not authorised as the owner.')}say('Welcome to your dashboard.')}catch(e){el('loginError').textContent=e.message}};
 window.logout=async()=>{if(stopAppts)stopAppts();stopAppts=null;await signOut(auth)};
@@ -426,6 +454,7 @@ function drawAdmin(){
 <br>Payment method: <b>${safe(o.paymentMethod||'Not specified')}</b>
 <br>Payment status: <b>${o.paymentStatus==='paid'?'PAID':o.paymentStatus==='pending'?'Awaiting payment':'UNPAID'}</b>
 <br>Payment amount: <b>${o.paymentStatus==='paid'?cash(o.paymentAmount||0):'Not paid'}</b>
+${o.stockDeductionStatus==='review_required'?'<br><b style="color:#c0392b">⚠ STOCK REVIEW REQUIRED — Payment received; check stock and fulfilment.</b>':o.stockDeductionStatus==='deducted'?'<br><span style="color:green">Stock deducted successfully.</span>':''}
         </div>
       </div>
       <div class="actions">
